@@ -7,9 +7,18 @@ use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 
-pub(crate) fn resume_user() -> Option<String> {
-    let uid = unsafe { libc::geteuid() };
-    (uid != 0 && uid == unsafe { libc::getuid() }).then(|| uid.to_string())
+pub(crate) fn resume_user(resume_as_root: bool) -> io::Result<String> {
+    resume_uid(unsafe { libc::getuid() }, unsafe { libc::geteuid() }, resume_as_root)
+}
+
+fn resume_uid(uid: libc::uid_t, euid: libc::uid_t, resume_as_root: bool) -> io::Result<String> {
+    if uid != euid {
+        return Err(io::Error::other("core's real and effective user IDs must match"));
+    }
+    if euid == 0 && !resume_as_root {
+        return Err(io::Error::other("running as root (set resume_as_root = true in config.toml to enable resume)"));
+    }
+    Ok(euid.to_string())
 }
 
 pub(crate) fn secure_state_dir(path: &Path) -> io::Result<()> {
@@ -169,4 +178,22 @@ pub(crate) fn resume_fallback(shell: &[String]) -> i32 {
         let _ = std::process::Command::new(exe).args(args).exec();
     }
     1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+
+    #[test]
+    fn root_resume_requires_opt_in_and_matching_uids() {
+        let defaults: Config = toml::from_str("").unwrap();
+        assert!(resume_uid(0, 0, defaults.resume_as_root).is_err());
+        assert_eq!(resume_uid(1000, 1000, defaults.resume_as_root).unwrap(), "1000");
+
+        let enabled: Config = toml::from_str("resume_as_root = true").unwrap();
+        assert_eq!(resume_uid(0, 0, enabled.resume_as_root).unwrap(), "0");
+        assert!(resume_uid(1000, 0, enabled.resume_as_root).is_err());
+        assert!(resume_uid(0, 1000, enabled.resume_as_root).is_err());
+    }
 }

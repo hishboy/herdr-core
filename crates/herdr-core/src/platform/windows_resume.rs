@@ -63,8 +63,8 @@ fn account(process: HANDLE, unelevated: bool) -> Option<String> {
     }
 }
 
-pub(crate) fn resume_user() -> Option<String> {
-    account(unsafe { GetCurrentProcess() }, true)
+pub(crate) fn resume_user(_resume_as_root: bool) -> io::Result<String> {
+    account(unsafe { GetCurrentProcess() }, true).ok_or_else(|| io::Error::other("core must run as an unelevated user"))
 }
 
 pub(crate) fn resume_process(pid: u32) -> ProcessState {

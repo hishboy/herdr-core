@@ -60,8 +60,14 @@ A waiting run checks in after 180 seconds by default, leaving the program runnin
 It prints the terminal's address so you can read it or wait again.
 
 For a terminal you want to keep even if its program is lost, use `hc run --keep`.
-Recovery starts a fresh shell, never reruns the task.
+Recovery uses the program's OSC 7577 resume command if available, or starts a fresh shell.
 A normal exit or an explicit kill still ends it.
+
+On Unix, a core running as root disables program resume by default.
+On a single-user VM where root is the only account, you can set
+`resume_as_root = true` in `~/.config/herdr-core/config.toml`.
+The [resume command runs as root](docs/security.md#what-runs). The setting
+applies to new terminals and at recovery. Running programs don't get a new token.
 
 To show a lost kept program's last saved screen above the new shell, set
 `restore_screen = true` in the same config.toml described below. It defaults

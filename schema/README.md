@@ -170,7 +170,7 @@ Each event's `data`, and how to apply it to a snapshot:
 |---|---|---|
 | `created` | the whole `Terminal` record | add it |
 | `lost` | `{reason, exit_code, signal, finished_ms: null}` | kept terminal remains `live`; set these, clear `pid` and drop `foreground` |
-| `restarted` | the whole `Terminal` record | replace it; reattach to the new shell |
+| `restarted` | the whole `Terminal` record | replace it and reattach to the terminal |
 | `keep` | `{keep}` | set `keep` |
 | `finished` | `{reason, exit_code, signal, finished_ms}` | set `state: "finished"` and these, and drop `foreground`; status is cleared just before (a `status` event) |
 | `removed` | `{}` | drop it |
@@ -193,9 +193,11 @@ changed meanwhile arrive as `created` again (replace the record) and those
 that went as `removed`; forgetting the machine removes its terminals.
 
 `run --keep` or `terminal.keep {terminal, keep}` keeps a lost terminal live
-without a program until this machine's shell can start in its last observed
-folder (then its start folder, then home). The original command is never
-re-run. Loss closes existing attach streams with its reason; wait for
+without a program until recovery. Core uses the program's OSC 7577 resume
+command if available. [Unix cores running as root](../docs/security.md#what-runs)
+ignore it by default. Without a resume command, core starts this machine's
+shell in the last observed folder (then its start folder, then home).
+Loss closes existing attach streams with its reason. Wait for
 `restarted` and attach again. An exit with a code and explicit kill stay final.
 Death by signal without an exit code is loss (`signaled`) for kept terminals;
 non-kept behavior is unchanged. Windows reports no signals, so `signaled` never
@@ -206,7 +208,7 @@ program that lived at least 10 seconds resets the delay. Recovery
 runs on every OS after a grace delay, but not while the core stops/restarts
 or Windows reports session shutdown. During recovery, send/keys/interrupt/attach
 return `unavailable`: "lost, waiting for its new shell"; retry after `restarted`.
-Server stop parks kept terminals; the next core start gives them fresh shells.
+Server stop parks kept terminals until the next core start.
 Waits end on `lost` as on `finished`: they follow the program, not the kept record.
 
 An initial spawn that times out remains claimed with `reason: "spawn_pending"`;

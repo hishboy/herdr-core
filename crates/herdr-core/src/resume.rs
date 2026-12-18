@@ -16,11 +16,8 @@ pub(crate) const TOKEN: &str = "OSC7577_TOKEN";
 const EXIT_GRACE_MS: u64 = 2000;
 const RAPID_LOSS_MS: u64 = 10_000;
 
-pub(crate) fn prepare_state(state: &std::path::Path, registry: &mut crate::terminals::Registry) {
-    let unavailable = platform::secure_state_dir(state)
-        .err()
-        .or_else(|| platform::resume_user().is_none().then(|| io::Error::other("core must run as an unelevated user")));
-    if let Some(error) = unavailable {
+pub(crate) fn prepare_state(state: &std::path::Path, registry: &mut crate::terminals::Registry, resume_as_root: bool) {
+    if let Err(error) = platform::secure_state_dir(state).and_then(|()| platform::resume_user(resume_as_root)) {
         let _ = writeln!(io::stderr(), "core: OSC 7577 resume disabled: {error}");
         for terminal in registry.terminals.values_mut() {
             terminal.resume = None;
@@ -74,8 +71,8 @@ struct Record {
 }
 
 impl Resume {
-    pub(crate) fn new(state: &std::path::Path) -> Option<Self> {
-        let user = platform::resume_user()?;
+    pub(crate) fn new(state: &std::path::Path, resume_as_root: bool) -> Option<Self> {
+        let user = platform::resume_user(resume_as_root).ok()?;
         platform::secure_state_dir(state).ok()?;
         Some(Self {
             token: platform::random_hex(),
@@ -188,8 +185,9 @@ impl Resume {
         id: u32,
         shell: &[String],
         cwd: &str,
+        resume_as_root: bool,
     ) -> Option<(String, Vec<String>, String)> {
-        if platform::resume_user().as_ref() != Some(&self.user) {
+        if platform::resume_user(resume_as_root).ok().as_ref() != Some(&self.user) {
             return None;
         }
         let record = self.choice()?;

@@ -15,6 +15,10 @@ Templates are shell commands and opening instructions, not isolation rules.
 Do not run core as root or as an administrator unless you intend to give its clients that access.
 A status of blocked can prevent a normal send, but it is not an access boundary against another client.
 
+On Unix, `resume_as_root = true` in `config.toml` lets a root core run a kept terminal's OSC 7577 resume command as root.
+Leave it off (the default) unless you trust the programs in those terminals with that access.
+The core's real and effective user IDs must still match, and resume records stay bound to the user that saved them.
+
 ## Who can connect
 
 On Unix, core listens on a local Unix socket, not a public TCP port.

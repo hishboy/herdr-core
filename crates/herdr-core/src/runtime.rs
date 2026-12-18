@@ -226,7 +226,8 @@ fn finish_reason(killed: bool, stopping: bool, host_shutdown: bool) -> &'static 
 impl Core {
     pub fn start(paths: Paths, info: CoreInfo) -> io::Result<Arc<Core>> {
         let mut reg: Registry = read_state(&paths.state.join("terminals.json"))?;
-        crate::resume::prepare_state(&paths.state, &mut reg);
+        let settings = crate::config::load(&paths.config).unwrap_or_default();
+        crate::resume::prepare_state(&paths.state, &mut reg, settings.resume_as_root);
         let docs_path = paths.state.join("docs.json");
         let docs = read_state(&docs_path).unwrap_or_else(|e| {
             let _ = writeln!(io::stderr(), "core: cannot load documents, starting empty: {e}");

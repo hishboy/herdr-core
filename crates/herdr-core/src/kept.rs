@@ -60,8 +60,8 @@ impl Core {
             let _ = writeln!(io::stderr(), "core: kept terminals waiting for a holder: {e}");
             return;
         }
-        let (shell, restore_screen) = match crate::config::load(&self.paths.config)
-            .and_then(|settings| settings.shell().map(|shell| (shell, settings.restore_screen.unwrap_or(false))))
+        let (shell, settings) = match crate::config::load(&self.paths.config)
+            .and_then(|settings| settings.shell().map(|shell| (shell, settings)))
         {
             Ok(settings) => settings,
             Err(e) => {
@@ -69,6 +69,7 @@ impl Core {
                 return;
             }
         };
+        let restore_screen = settings.restore_screen.unwrap_or(false);
         let base_env = crate::platform::program_env().await;
         let mut st = self.lock();
         if st.stopping
@@ -100,12 +101,12 @@ impl Core {
                 .unwrap_or_else(|| {
                     env.get("HOME").or_else(|| env.get("USERPROFILE")).cloned().unwrap_or_else(|| "/".into())
                 });
-            let mut resume = crate::resume::Resume::new(&self.paths.state);
+            let mut resume = crate::resume::Resume::new(&self.paths.state, settings.resume_as_root);
             let attempt = t
                 .resume
                 .take()
                 .filter(|_| resume.is_some())
-                .and_then(|old| old.prepare(&self.paths.state, id, &shell, &cwd));
+                .and_then(|old| old.prepare(&self.paths.state, id, &shell, &cwd, settings.resume_as_root));
             let (launch, argv, cwd) = match attempt {
                 Some((file, argv, cwd)) => (Some(file), argv, cwd),
                 None => (None, shell.clone(), cwd),

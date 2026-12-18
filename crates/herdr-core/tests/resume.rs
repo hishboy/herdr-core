@@ -300,11 +300,13 @@ fn shell_profiles_supply_path_and_the_helper_restores_cwd_and_exact_arguments() 
 
 #[test]
 fn restart_preserves_the_program_and_stop_restores_a_first_process() {
-    if !can_resume() {
-        return;
-    }
     let f = Fixture::new(bash());
     let s = &f.session;
+    if !can_resume() {
+        let config = s.root.join("config/herdr-core/config.toml");
+        fs::create_dir_all(config.parent().unwrap()).unwrap();
+        fs::write(config, "resume_as_root = true\n").unwrap();
+    }
     let t = f.start("normal", true);
     wait_until("saved command", || f.has_word(&t));
     let initial = fs::read_to_string(s.root.join("initial")).unwrap();
